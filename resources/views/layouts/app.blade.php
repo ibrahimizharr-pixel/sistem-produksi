@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@yield('title', 'Sistem Produksi')</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+    @php
+        $role = auth()->user()->role->name ?? '';
+        $can = fn(array $allowed) => $role === 'Admin' || in_array($role, $allowed, true);
+    @endphp
+    <nav class="bg-white border-b border-slate-200 px-6 py-3">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-6">
+                <a href="{{ route('dashboard') }}" class="font-bold text-slate-900">Sistem Produksi</a>
+                <div class="flex flex-wrap items-center gap-1 text-sm">
+                    <a href="{{ route('dashboard') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('dashboard') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Dashboard</a>
+
+                    @if($can(['Manajer', 'Project Manager', 'PPIC', 'Klien']))
+                        <a href="{{ route('projects.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('projects.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Proyek</a>
+                    @endif
+
+                    @if($can(['Manajer', 'Project Manager', 'PPIC', 'Supervisor', 'Operator', 'QC Inspector']))
+                        <a href="{{ route('work-orders.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('work-orders.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Work Order</a>
+                    @endif
+
+                    @if($can(['Manajer', 'Supervisor', 'QC Inspector']))
+                        <a href="{{ route('qc.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('qc.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">QC</a>
+                    @endif
+
+                    @if($can(['Manajer', 'PPIC', 'Supervisor', 'Operator', 'QC Inspector']))
+                        <a href="{{ route('issues.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('issues.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Kendala</a>
+                    @endif
+
+                    @if($can(['Manajer', 'PPIC']))
+                        <a href="{{ route('materials.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('materials.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Material</a>
+                        <a href="{{ route('customers.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('customers.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Pelanggan</a>
+                        <a href="{{ route('stages.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('stages.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Tahapan</a>
+                        <a href="{{ route('products.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('products.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Produk</a>
+                    @endif
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="text-xs text-slate-500">{{ auth()->user()->name }} · <b>{{ $role ?: '-' }}</b></span>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs px-3 py-1.5">Logout</button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-6 space-y-6">
+        @if (session('success'))
+            <div class="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-700">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @yield('content')
+    </main>
+</body>
+</html>
