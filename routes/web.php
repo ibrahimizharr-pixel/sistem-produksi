@@ -7,6 +7,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OperatorController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductionStageController;
 use App\Http\Controllers\ProjectController;
@@ -126,6 +127,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/work-orders/{workOrder}/materials/{bom}', [WorkOrderController::class, 'destroyMaterial'])->name('work-orders.materials.destroy');
     });
     Route::middleware('role:PPIC,Supervisor,Operator')->group(function () {
+        Route::get('/operator', [OperatorController::class, 'index'])->name('operator.index');
         Route::patch('/work-orders/{workOrder}/stages/{stage}', [WorkOrderController::class, 'updateStage'])->name('work-orders.stages.update');
     });
 

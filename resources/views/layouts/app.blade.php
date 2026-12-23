@@ -24,6 +24,9 @@
 
                     @if($can(['Manajer', 'Project Manager', 'PPIC', 'Supervisor', 'Operator', 'QC Inspector']))
                         <a href="{{ route('work-orders.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('work-orders.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Work Order</a>
+                    @if($can(['PPIC', 'Supervisor', 'Operator']))
+                        <a href="{{ route('operator.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('operator.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Operator</a>
+                    @endif
                     @endif
 
                     @if($can(['Manajer', 'Supervisor', 'QC Inspector']))
