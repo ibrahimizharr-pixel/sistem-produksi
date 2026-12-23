@@ -36,6 +36,7 @@
 
                     @if($can(['Manajer', 'Project Manager', 'PPIC']))
                         <a href="{{ route('reports.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('reports.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Laporan</a>
+                    <a href="{{ route('attachments.index') }}" class="px-3 py-1.5 rounded-lg {{ request()->routeIs('attachments.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-600 hover:bg-slate-100' }}">Lampiran</a>
                     @endif
 
                     @if($can(['Manajer', 'PPIC']))
@@ -52,6 +53,15 @@
                 </div>
             </div>
             <div class="flex items-center gap-4">
+                                @php
+                    $unreadNotif = \App\Models\AppNotification::where('user_id', auth()->id())->where('is_read', false)->count();
+                @endphp
+                <a href="{{ route('notifications.index') }}" class="text-xs px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5">
+                    <span>Notifikasi</span>
+                    @if($unreadNotif > 0)
+                        <span class="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold leading-none">{{ $unreadNotif }}</span>
+                    @endif
+                </a>
                 <span class="text-xs text-slate-500">{{ auth()->user()->name }} &middot; <b>{{ $role ?: '-' }}</b></span>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
