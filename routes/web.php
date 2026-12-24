@@ -67,6 +67,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:Manajer,Project Manager,PPIC')->group(function () {
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/reports/export/{type}', [ReportController::class, 'exportCsv'])->name('reports.export');
+        Route::get('/reports/export-excel/{type}', [ReportController::class, 'exportExcel'])->name('reports.export.excel');
+        Route::get('/reports/export-pdf/{type}', [ReportController::class, 'exportPdf'])->name('reports.export.pdf');
     });
 
     // Lampiran File (semua role)
