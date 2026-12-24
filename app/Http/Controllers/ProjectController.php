@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\Project;
+use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 
 class ProjectController extends Controller
@@ -34,7 +35,15 @@ class ProjectController extends Controller
         ]);
         $data['manager_id'] = auth()->id();
 
-        Project::create($data);
+        $project = Project::create($data);
+
+        AuditLogger::log('create', 'project', $project->id, null, [
+            'code' => $project->code,
+            'name' => $project->name,
+            'status' => $project->status,
+            'priority' => $project->priority,
+        ]);
+
         return back()->with('success', 'Proyek berhasil ditambahkan.');
     }
 
@@ -49,16 +58,33 @@ class ProjectController extends Controller
         $data = $request->validate([
             'status' => ['required', 'in:draft,planned,in_progress,completed,cancelled'],
         ]);
+
+        $old = ['status' => $project->status];
         if ($data['status'] === 'completed' && !$project->actual_end_date) {
             $data['actual_end_date'] = now()->toDateString();
         }
+
         $project->update($data);
+
+        AuditLogger::log('update_status', 'project', $project->id, $old, [
+            'status' => $data['status'],
+        ]);
+
         return back()->with('success', 'Status proyek diperbarui.');
     }
 
     public function destroy(Project $project)
     {
+        $old = [
+            'code' => $project->code,
+            'name' => $project->name,
+            'status' => $project->status,
+        ];
+        $id = $project->id;
         $project->delete();
+
+        AuditLogger::log('delete', 'project', $id, $old, null);
+
         return redirect()->route('projects.index')->with('success', 'Proyek dihapus.');
     }
 }

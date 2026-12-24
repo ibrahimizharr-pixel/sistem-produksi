@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderMaterial;
 use App\Models\WorkOrderStage;
+use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -60,6 +61,14 @@ class WorkOrderController extends Controller
             return $wo;
         });
 
+        AuditLogger::log('create', 'work_order', $workOrder->id, null, [
+            'wo_number' => $workOrder->wo_number,
+            'project_id' => $workOrder->project_id,
+            'product_id' => $workOrder->product_id,
+            'qty_target' => $workOrder->qty_target,
+            'status' => $workOrder->status,
+        ]);
+
         return redirect()->route('work-orders.show', $workOrder)
             ->with('success', 'Work Order berhasil dibuat dan tahapan di-generate otomatis dari routing produk.');
     }
@@ -77,10 +86,18 @@ class WorkOrderController extends Controller
         $data = $request->validate([
             'status' => ['required', 'in:draft,released,in_production,qc,completed,closed,cancelled'],
         ]);
+
+        $old = ['status' => $workOrder->status];
         if ($data['status'] === 'completed' && !$workOrder->actual_end_date) {
             $data['actual_end_date'] = now()->toDateString();
         }
+
         $workOrder->update($data);
+
+        AuditLogger::log('update_status', 'work_order', $workOrder->id, $old, [
+            'status' => $data['status'],
+        ]);
+
         return back()->with('success', 'Status Work Order diperbarui.');
     }
 
@@ -102,6 +119,12 @@ class WorkOrderController extends Controller
             ]);
         }
 
+        $old = [
+            'status' => $stage->status,
+            'qty_completed' => $stage->qty_completed,
+            'qty_rejected' => $stage->qty_rejected,
+        ];
+
         if ($data['status'] === 'in_progress' && !$stage->started_at) {
             $data['started_at'] = now();
         }
@@ -115,6 +138,13 @@ class WorkOrderController extends Controller
             $this->recalculateProgress($workOrder);
         });
 
+        AuditLogger::log('update_stage', 'work_order_stage', $stage->id, $old, [
+            'work_order_id' => $workOrder->id,
+            'status' => $data['status'],
+            'qty_completed' => (int) $data['qty_completed'],
+            'qty_rejected' => (int) $data['qty_rejected'],
+        ]);
+
         return back()->with('success', 'Progress tahapan berhasil diperbarui.');
     }
 
@@ -126,7 +156,7 @@ class WorkOrderController extends Controller
             'qty_used' => ['required', 'numeric', 'min:0'],
         ]);
 
-        WorkOrderMaterial::updateOrCreate(
+        $bom = WorkOrderMaterial::updateOrCreate(
             [
                 'work_order_id' => $workOrder->id,
                 'material_id' => $data['material_id'],
@@ -136,6 +166,13 @@ class WorkOrderController extends Controller
                 'qty_used' => $data['qty_used'],
             ]
         );
+
+        AuditLogger::log('upsert_bom', 'work_order_material', $bom->id, null, [
+            'work_order_id' => $workOrder->id,
+            'material_id' => (int) $data['material_id'],
+            'qty_planned' => (float) $data['qty_planned'],
+            'qty_used' => (float) $data['qty_used'],
+        ]);
 
         return back()->with('success', 'Kebutuhan material (BOM) Work Order disimpan.');
     }
@@ -151,7 +188,19 @@ class WorkOrderController extends Controller
             'qty_used' => ['required', 'numeric', 'min:0'],
         ]);
 
+        $old = [
+            'qty_planned' => (float) $bom->qty_planned,
+            'qty_used' => (float) $bom->qty_used,
+        ];
+
         $bom->update($data);
+
+        AuditLogger::log('update_bom', 'work_order_material', $bom->id, $old, [
+            'work_order_id' => $workOrder->id,
+            'qty_planned' => (float) $data['qty_planned'],
+            'qty_used' => (float) $data['qty_used'],
+        ]);
+
         return back()->with('success', 'Pemakaian material diperbarui.');
     }
 
@@ -161,18 +210,38 @@ class WorkOrderController extends Controller
             abort(404);
         }
 
+        $old = [
+            'work_order_id' => $bom->work_order_id,
+            'material_id' => $bom->material_id,
+            'qty_planned' => (float) $bom->qty_planned,
+            'qty_used' => (float) $bom->qty_used,
+        ];
+        $id = $bom->id;
         $bom->delete();
+
+        AuditLogger::log('delete_bom', 'work_order_material', $id, $old, null);
+
         return back()->with('success', 'Material dihapus dari Work Order.');
     }
 
     public function destroy(WorkOrder $workOrder)
     {
+        $old = [
+            'wo_number' => $workOrder->wo_number,
+            'project_id' => $workOrder->project_id,
+            'status' => $workOrder->status,
+        ];
+        $id = $workOrder->id;
         $project = $workOrder->project;
         $workOrder->delete();
+
         if ($project) {
             $avg = WorkOrder::where('project_id', $project->id)->avg('progress_pct') ?? 0;
             $project->update(['progress_pct' => round($avg, 2)]);
         }
+
+        AuditLogger::log('delete', 'work_order', $id, $old, null);
+
         return redirect()->route('work-orders.index')->with('success', 'Work Order dihapus.');
     }
 

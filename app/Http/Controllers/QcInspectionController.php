@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Issue;
 use App\Models\QcInspection;
+use App\Models\User;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderStage;
+use App\Services\AuditLogger;
+use App\Services\Notifier;
 use Illuminate\Http\Request;
 
 class QcInspectionController extends Controller
@@ -52,13 +56,74 @@ class QcInspectionController extends Controller
         $data['inspector_id'] = auth()->id();
         $data['inspected_at'] = now();
 
-        QcInspection::create($data);
+        $qc = QcInspection::create($data);
+
+        AuditLogger::log('create', 'qc_inspection', $qc->id, null, [
+            'work_order_id' => $qc->work_order_id,
+            'result' => $qc->result,
+            'qty_passed' => $qc->qty_passed,
+            'qty_failed' => $qc->qty_failed,
+        ]);
+
+        // Otomatisasi FR-QC-02: QC fail/rework -> buat Issue & kirim Notifikasi ke Supervisor/PPIC
+        if (in_array($qc->result, ['fail', 'rework'], true)) {
+            $wo = WorkOrder::find($qc->work_order_id);
+            $woLabel = $wo->wo_number ?? ('WO #' . $qc->work_order_id);
+            $statusLabel = $qc->result === 'fail' ? 'GAGAL (FAIL)' : 'REWORK';
+            $notes = trim($qc->defect_notes ?? '');
+            $desc = "[Auto QC {$statusLabel}] {$woLabel} - Gagal: {$qc->qty_failed} dari {$qc->sample_size} sampel."
+                . ($notes !== '' ? " Catatan: {$notes}" : '');
+
+            $issue = Issue::create([
+                'work_order_id' => $qc->work_order_id,
+                'reported_by' => auth()->id(),
+                'category' => 'quality',
+                'severity' => $qc->result === 'fail' ? 'high' : 'medium',
+                'status' => 'open',
+                'description' => $desc,
+                'downtime_minutes' => 0,
+                'reported_at' => now(),
+            ]);
+
+            AuditLogger::log('auto_create', 'issue', $issue->id, null, [
+                'source' => 'qc_inspection #' . $qc->id,
+                'work_order_id' => $issue->work_order_id,
+                'severity' => $issue->severity,
+            ]);
+
+            $recipients = User::where('is_active', true)
+                ->whereHas('role', fn ($q) => $q->whereIn('name', ['Supervisor', 'PPIC']))
+                ->where('id', '!=', auth()->id())
+                ->pluck('id');
+
+            foreach ($recipients as $userId) {
+                Notifier::send(
+                    (int) $userId,
+                    'qc_alert',
+                    "QC {$statusLabel}: {$woLabel}",
+                    $desc,
+                    route('issues.index', [], false)
+                );
+            }
+
+            return back()->with('success', "Inspeksi QC ({$statusLabel}) dicatat, tiket Kendala dibuat otomatis, dan notifikasi dikirim ke Supervisor/PPIC.");
+        }
+
         return back()->with('success', 'Hasil inspeksi QC berhasil dicatat.');
     }
 
     public function destroy(QcInspection $qc)
     {
+        $old = [
+            'work_order_id' => $qc->work_order_id,
+            'result' => $qc->result,
+            'qty_failed' => $qc->qty_failed,
+        ];
+        $id = $qc->id;
         $qc->delete();
+
+        AuditLogger::log('delete', 'qc_inspection', $id, $old, null);
+
         return back()->with('success', 'Catatan QC dihapus.');
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -43,11 +44,22 @@ class AuthController extends Controller
 
         $user->update(['last_login_at' => now()]);
 
+        AuditLogger::log('login', 'user', $user->id, null, [
+            'email' => $user->email,
+            'role' => $user->role->name ?? null,
+        ]);
+
         return redirect()->intended(route('dashboard'));
     }
 
     public function logout(Request $request)
     {
+        if (Auth::check()) {
+            AuditLogger::log('logout', 'user', Auth::id(), null, [
+                'email' => Auth::user()->email,
+            ]);
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
