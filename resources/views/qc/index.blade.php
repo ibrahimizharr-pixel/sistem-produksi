@@ -2,8 +2,13 @@
 @section('title', 'QC Inspection')
 
 @section('content')
+@php
+    $canManageQc = in_array(auth()->user()->role->name ?? '', ['Admin', 'QC Inspector'], true);
+@endphp
+
 <h1 class="text-xl font-bold">Quality Control (QC Inspection)</h1>
 
+@if($canManageQc)
 <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
     <h2 class="text-sm font-semibold mb-3">Catat Hasil Inspeksi QC</h2>
     <form method="POST" action="{{ route('qc.store') }}" class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -33,6 +38,7 @@
         <button type="submit" class="rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 font-medium">+ Simpan Inspeksi QC</button>
     </form>
 </div>
+@endif
 
 <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
     <table class="w-full text-sm text-left">
@@ -45,7 +51,9 @@
                 <th class="px-4 py-3">Hasil</th>
                 <th class="px-4 py-3">Catatan</th>
                 <th class="px-4 py-3">Inspektor</th>
-                <th class="px-4 py-3 text-right">Aksi</th>
+                @if($canManageQc)
+                    <th class="px-4 py-3 text-right">Aksi</th>
+                @endif
             </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -71,20 +79,23 @@
                     </td>
                     <td class="px-4 py-3 text-xs text-slate-600">{{ $qc->defect_notes ?? '-' }}</td>
                     <td class="px-4 py-3 text-xs text-slate-500">{{ $qc->inspector->name ?? '-' }}</td>
-                    <td class="px-4 py-3 text-right">
-                        <form method="POST" action="{{ route('qc.destroy', $qc) }}" onsubmit="return confirm('Hapus catatan QC ini?')" class="inline">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="text-xs text-red-600 hover:underline">Hapus</button>
-                        </form>
-                    </td>
+                    @if($canManageQc)
+                        <td class="px-4 py-3 text-right">
+                            <form method="POST" action="{{ route('qc.destroy', $qc) }}" onsubmit="return confirm('Hapus catatan QC ini?')" class="inline">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="text-xs text-red-600 hover:underline">Hapus</button>
+                            </form>
+                        </td>
+                    @endif
                 </tr>
             @empty
-                <tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Belum ada catatan inspeksi QC.</td></tr>
+                <tr><td colspan="{{ $canManageQc ? 8 : 7 }}" class="px-4 py-6 text-center text-slate-400">Belum ada catatan inspeksi QC.</td></tr>
             @endforelse
         </tbody>
     </table>
 </div>
 
+@if($canManageQc)
 @php
     $woStagesMap = $workOrders->mapWithKeys(fn($wo) => [
         $wo->id => $wo->stages->map(fn($s) => [
@@ -107,4 +118,5 @@
         });
     });
 </script>
+@endif
 @endsection

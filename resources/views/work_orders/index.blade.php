@@ -2,8 +2,13 @@
 @section('title', 'Work Order')
 
 @section('content')
+@php
+    $canManageWo = in_array(auth()->user()->role->name ?? '', ['Admin', 'PPIC'], true);
+@endphp
+
 <h1 class="text-xl font-bold">Work Order</h1>
 
+@if($canManageWo)
 <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
     <h2 class="text-sm font-semibold mb-3">Buat Work Order Baru</h2>
     <form method="POST" action="{{ route('work-orders.store') }}" class="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -36,6 +41,7 @@
         </div>
     </form>
 </div>
+@endif
 
 <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
     <table class="w-full text-sm text-left">
@@ -62,11 +68,13 @@
                     <td class="px-4 py-3 font-semibold text-blue-600">{{ number_format($wo->progress_pct, 1) }}%</td>
                     <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs bg-slate-100">{{ $wo->status }}</span></td>
                     <td class="px-4 py-3 text-right space-x-3">
-                        <a href="{{ route('work-orders.show', $wo) }}" class="text-xs text-blue-600 hover:underline font-medium">Kelola Tahapan</a>
-                        <form method="POST" action="{{ route('work-orders.destroy', $wo) }}" onsubmit="return confirm('Hapus Work Order ini?')" class="inline">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="text-xs text-red-600 hover:underline">Hapus</button>
-                        </form>
+                        <a href="{{ route('work-orders.show', $wo) }}" class="text-xs text-blue-600 hover:underline font-medium">Detail</a>
+                        @if($canManageWo)
+                            <form method="POST" action="{{ route('work-orders.destroy', $wo) }}" onsubmit="return confirm('Hapus Work Order ini?')" class="inline">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="text-xs text-red-600 hover:underline">Hapus</button>
+                            </form>
+                        @endif
                     </td>
                 </tr>
             @empty

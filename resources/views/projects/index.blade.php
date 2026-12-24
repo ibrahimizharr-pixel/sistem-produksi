@@ -2,8 +2,13 @@
 @section('title', 'Manajemen Proyek')
 
 @section('content')
+@php
+    $canManageProject = in_array(auth()->user()->role->name ?? '', ['Admin', 'Project Manager', 'PPIC'], true);
+@endphp
+
 <h1 class="text-xl font-bold">Manajemen Proyek</h1>
 
+@if($canManageProject)
 <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
     <h2 class="text-sm font-semibold mb-3">Buat Proyek Baru</h2>
     <form method="POST" action="{{ route('projects.store') }}" class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -37,6 +42,7 @@
         </div>
     </form>
 </div>
+@endif
 
 <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
     <table class="w-full text-sm text-left">
@@ -64,10 +70,12 @@
                     </td>
                     <td class="px-4 py-3 text-right space-x-3">
                         <a href="{{ route('projects.show', $p) }}" class="text-xs text-blue-600 hover:underline font-medium">Detail</a>
-                        <form method="POST" action="{{ route('projects.destroy', $p) }}" onsubmit="return confirm('Hapus proyek ini?')" class="inline">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="text-xs text-red-600 hover:underline">Hapus</button>
-                        </form>
+                        @if($canManageProject)
+                            <form method="POST" action="{{ route('projects.destroy', $p) }}" onsubmit="return confirm('Hapus proyek ini?')" class="inline">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="text-xs text-red-600 hover:underline">Hapus</button>
+                            </form>
+                        @endif
                     </td>
                 </tr>
             @empty

@@ -2,6 +2,10 @@
 @section('title', 'Kendala Produksi (Issues)')
 
 @section('content')
+@php
+    $canManageIssue = in_array(auth()->user()->role->name ?? '', ['Admin', 'Supervisor', 'PPIC'], true);
+@endphp
+
 <h1 class="text-xl font-bold">Kendala Produksi (Issues)</h1>
 
 <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
@@ -58,7 +62,9 @@
                 <th class="px-4 py-3">Severity</th>
                 <th class="px-4 py-3">Deskripsi</th>
                 <th class="px-4 py-3">Downtime / Status</th>
-                <th class="px-4 py-3 text-right">Aksi</th>
+                @if($canManageIssue)
+                    <th class="px-4 py-3 text-right">Aksi</th>
+                @endif
             </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -86,26 +92,35 @@
                         </div>
                     </td>
                     <td class="px-4 py-2">
-                        <form method="POST" action="{{ route('issues.status', $issue) }}" class="flex items-center gap-1.5">
-                            @csrf @method('PATCH')
-                            <input type="number" name="downtime_minutes" min="0" value="{{ $issue->downtime_minutes }}" class="w-16 rounded border border-slate-300 px-2 py-1 text-xs" title="Downtime (menit)">
-                            <select name="status" class="rounded border border-slate-300 px-2 py-1 text-xs">
-                                @foreach (['open','in_progress','resolved','closed'] as $st)
-                                    <option value="{{ $st }}" @selected($issue->status === $st)>{{ $st }}</option>
-                                @endforeach
-                            </select>
-                            <button type="submit" class="rounded bg-slate-800 hover:bg-slate-900 text-white text-xs px-2.5 py-1">Simpan</button>
-                        </form>
+                        @if($canManageIssue)
+                            <form method="POST" action="{{ route('issues.status', $issue) }}" class="flex items-center gap-1.5">
+                                @csrf @method('PATCH')
+                                <input type="number" name="downtime_minutes" min="0" value="{{ $issue->downtime_minutes }}" class="w-16 rounded border border-slate-300 px-2 py-1 text-xs" title="Downtime (menit)">
+                                <select name="status" class="rounded border border-slate-300 px-2 py-1 text-xs">
+                                    @foreach (['open','in_progress','resolved','closed'] as $st)
+                                        <option value="{{ $st }}" @selected($issue->status === $st)>{{ $st }}</option>
+                                    @endforeach
+                                </select>
+                                <button type="submit" class="rounded bg-slate-800 hover:bg-slate-900 text-white text-xs px-2.5 py-1">Simpan</button>
+                            </form>
+                        @else
+                            <div class="text-xs text-slate-600">
+                                <span>{{ $issue->downtime_minutes }} mnt</span> ·
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{{ $issue->status }}</span>
+                            </div>
+                        @endif
                     </td>
-                    <td class="px-4 py-3 text-right">
-                        <form method="POST" action="{{ route('issues.destroy', $issue) }}" onsubmit="return confirm('Hapus catatan kendala ini?')" class="inline">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="text-xs text-red-600 hover:underline">Hapus</button>
-                        </form>
-                    </td>
+                    @if($canManageIssue)
+                        <td class="px-4 py-3 text-right">
+                            <form method="POST" action="{{ route('issues.destroy', $issue) }}" onsubmit="return confirm('Hapus catatan kendala ini?')" class="inline">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="text-xs text-red-600 hover:underline">Hapus</button>
+                            </form>
+                        </td>
+                    @endif
                 </tr>
             @empty
-                <tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Belum ada kendala produksi yang dilaporkan.</td></tr>
+                <tr><td colspan="{{ $canManageIssue ? 7 : 6 }}" class="px-4 py-6 text-center text-slate-400">Belum ada kendala produksi yang dilaporkan.</td></tr>
             @endforelse
         </tbody>
     </table>
