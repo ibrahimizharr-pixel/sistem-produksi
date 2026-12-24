@@ -76,10 +76,6 @@
                     Masuk
                 </button>
             </form>
-
-            <p class="mt-6 text-xs text-zinc-500 leading-relaxed">
-                Belum punya akun atau lupa password? Hubungi Administrator sistem.
-            </p>
         </div>
     </div>
 </body>
